@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Composição Corporal - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2pdf.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <span class="icon">📊</span>
+                <h1>AnaliseCorp</h1>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-tab="dashboard">
+                    <span class="icon">🏠</span> Dashboard
+                </li>
+                <li data-tab="history">
+                    <span class="icon">📅</span> Histórico
+                </li>
+                <li data-tab="analysis">
+                    <span class="icon">📈</span> Análise Mensal
+                </li>
+            </ul>
+            <div class="nav-actions">
+                <button id="btn-export-pdf" class="btn btn-primary">
+                    <span class="icon">📄</span> Exportar PDF
+                </button>
+                <button id="btn-export-csv" class="btn btn-secondary">
+                    <span class="icon">📥</span> Exportar CSV
+                </button>
+                <button id="btn-backup" class="btn btn-secondary" style="margin-top: 10px; background: #f8fbff;">
+                    <span class="icon">💾</span> Fazer Backup
+                </button>
+                <button id="btn-restore" class="btn btn-secondary" style="margin-top: 5px; background: #f8fbff;">
+                    <span class="icon">📂</span> Restaurar Backup
+                </button>
+                <input type="file" id="restore-input" style="display: none;" accept=".json">
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="content">
+            <header class="main-header">
+                <div class="welcome">
+                    <h2 id="tab-title">Dashboard Principal</h2>
+                    <p id="current-date"></p>
+                </div>
+                <button id="btn-add-data" class="btn btn-add">
+                    <span class="icon">➕</span> Nova Medição
+                </button>
+            </header>
+
+            <!-- Tab: Dashboard -->
+            <section id="tab-dashboard" class="tab-content active">
+                <div class="stats-grid" id="latest-stats">
+                    <!-- Cards will be injected by JS -->
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3>Evolução de Peso (kg)</h3>
+                        <canvas id="weightChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Gordura Corporal (%)</h3>
+                        <canvas id="bodyFatChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Taxa Muscular (%)</h3>
+                        <canvas id="muscleRatioChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Massa Muscular (kg)</h3>
+                        <canvas id="muscleMassChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Massa Gorda (kg)</h3>
+                        <canvas id="fatMassChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Gordura Visceral</h3>
+                        <canvas id="visceralChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="insights-section" id="insights-container">
+                    <h3>Insights Automáticos</h3>
+                    <div class="insights-list" id="insights-list">
+                        <!-- Insights will be injected by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: History -->
+            <section id="tab-history" class="tab-content">
+                <div class="history-table-container">
+                    <table id="history-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Peso (kg)</th>
+                                <th>IMC</th>
+                                <th>Gordura (%)</th>
+                                <th>Massa Magra (kg)</th>
+                                <th>Muscular (kg)</th>
+                                <th>Visceral</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <!-- Table rows will be injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Tab: Analysis -->
+            <section id="tab-analysis" class="tab-content">
+                <div class="analysis-controls">
+                    <div class="control-group">
+                        <label for="analysis-month">Mês/Ano:</label>
+                        <input type="month" id="analysis-month">
+                    </div>
+                </div>
+
+                <div class="comparison-grid" id="comparison-results">
+                    <!-- Comparison cards and charts will be injected by JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal: Adicionar/Editar Medição -->
+    <div id="modal-form" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Nova Medição</h3>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="measurement-form">
+                <input type="hidden" id="edit-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="date">Data:</label>
+                        <input type="date" id="date" name="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="weight">Peso (kg):</label>
+                        <input type="number" id="weight" name="weight" step="any" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="bmi">IMC:</label>
+                        <input type="number" id="bmi" name="bmi" step="any">
+                    </div>
+                    <div class="form-group">
+                        <label for="bodyFat">Gordura Corporal (%):</label>
+                        <input type="number" id="bodyFat" name="bodyFat" step="any" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="fatMass">Massa Gorda (kg):</label>
+                        <input type="number" id="fatMass" name="fatMass" step="any">
+                    </div>
+                    <div class="form-group">
+                        <label for="ffm">Massa Livre de Gordura (kg):</label>
+                        <input type="number" id="ffm" name="ffm" step="any">
+                    </div>
+                    <div class="form-group">
+                        <label for="muscleMass">Massa Muscular (kg):</label>
+                        <input type="number" id="muscleMass" name="muscleMass" step="any" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="muscleRatio">Taxa Muscular (%):</label>
+                        <input type="number" id="muscleRatio" name="muscleRatio" step="any">
+                    </div>
+                    <div class="form-group">
+                        <label for="skeletalMuscle">Massa Muscular Esquelética (%):</label>
+                        <input type="number" id="skeletalMuscle" name="skeletalMuscle" step="any">
+                    </div>
+                    <div class="form-group">
+                        <label for="visceralFat">Gordura Visceral (Nível):</label>
+                        <input type="number" id="visceralFat" name="visceralFat" step="any" required>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-save">Salvar</button>
+                    <button type="button" class="btn btn-cancel close-modal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Print Template (Hidden) -->
+    <div id="print-template"
+        style="display: none; width: 800px; padding: 20px; background: #fff; color: #333; font-family: 'Outfit', sans-serif;">
+        <style>
+            #print-template {
+                box-sizing: border-box;
+            }
+
+            .print-header {
+                text-align: center;
+                border-bottom: 2px solid #4361ee;
+                padding-bottom: 15px;
+                margin-bottom: 20px;
+            }
+
+            .print-header h1 {
+                color: #4361ee;
+                margin: 0;
+                font-size: 1.8rem;
+            }
+
+            .print-section {
+                margin-bottom: 25px;
+            }
+
+            .print-section h2 {
+                border-bottom: 1px solid #eee;
+                padding-bottom: 5px;
+                margin-bottom: 12px;
+                font-size: 1.2rem;
+                color: #333;
+            }
+
+            .print-stats-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+
+            .print-stats-grid .stat-card {
+                border: 1px solid #eee;
+                padding: 10px;
+                border-radius: 10px;
+                text-align: center;
+                background: #fcfdff;
+            }
+
+            .print-stats-grid .stat-card .value {
+                font-size: 1.2rem;
+                font-weight: bold;
+                display: block;
+            }
+
+            .print-stats-grid .stat-card .label {
+                font-size: 0.75rem;
+                color: #666;
+            }
+
+            .print-charts-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+
+            .print-chart-item {
+                border: 1px solid #eee;
+                padding: 8px;
+                border-radius: 10px;
+                background: #fff;
+                page-break-inside: avoid;
+            }
+
+            .print-chart-item h3 {
+                font-size: 0.9rem;
+                margin-top: 0;
+                margin-bottom: 8px;
+                text-align: center;
+                color: #444;
+            }
+
+            .print-chart-item img {
+                display: block;
+                max-width: 100%;
+                height: auto;
+            }
+
+            .print-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.8rem;
+            }
+
+            .print-table th,
+            .print-table td {
+                border: 1px solid #eee;
+                padding: 6px;
+                text-align: center;
+            }
+
+            .print-table th {
+                background: #f8fbff;
+                color: #4361ee;
+            }
+
+            .print-insights {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px;
+                font-size: 0.85rem;
+            }
+
+            .insight-item {
+                padding: 5px 10px;
+                border-radius: 5px;
+                border-left: 3px solid #ccc;
+                background: #f9f9f9;
+            }
+
+            .page-break {
+                page-break-before: always;
+            }
+        </style>
+        <div class="print-header">
+            <h1>Relatório de Análise Corporal</h1>
+            <p id="print-period" style="font-weight: 600; margin: 10px 0 5px;"></p>
+            <p id="print-gen-date" style="font-size: 0.8rem; color: #666;"></p>
+        </div>
+        <div id="print-content"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
